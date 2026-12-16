@@ -17,5 +17,5 @@ SELECT
   SUM(price * size) / SUM(size) AS vwap,
   COUNT(*) AS trades
 FROM ${ref("stg_trades")}
-${when(incremental(), `WHERE traded_at >= (SELECT TIMESTAMP_SUB(MAX(minute), INTERVAL 10 MINUTE) FROM ${self()})`)}
+${when(incremental(), `WHERE traded_at >= (SELECT COALESCE(TIMESTAMP_SUB(MAX(minute), INTERVAL 10 MINUTE), TIMESTAMP "1970-01-01") FROM ${self()})`)}
 GROUP BY venue, symbol, minute

@@ -4,7 +4,9 @@ config {
 }
 
 WITH raw AS (
-  SELECT venue, TIMESTAMP_TRUNC(ingested_at, HOUR) AS hour, COUNT(*) AS raw_rows
+  -- Duplicates from the raw table alone: one consistent read (staging was built moments earlier
+  -- while trades kept arriving, so raw minus staging would count new trades as duplicates).
+  SELECT venue, TIMESTAMP_TRUNC(ingested_at, HOUR) AS hour, COUNT(*) - COUNT(DISTINCT id) AS duplicates_removed
   FROM ${ref("trades")} GROUP BY venue, hour
 ), clean AS (
   SELECT
@@ -20,7 +22,7 @@ WITH raw AS (
   FROM ${ref("quarantine")} GROUP BY venue, hour
 )
 SELECT c.venue, c.hour, c.accepted, c.flagged, COALESCE(r.rejected, 0) AS rejected,
-       raw.raw_rows - c.accepted AS duplicates_removed, c.delay_p50_ms, c.delay_p95_ms
+       raw.duplicates_removed, c.delay_p50_ms, c.delay_p95_ms
 FROM clean AS c
 JOIN raw USING (venue, hour)
 LEFT JOIN rejected AS r USING (venue, hour)
