@@ -1,0 +1,21 @@
+config {
+  type: "incremental",
+  uniqueKey: ["venue", "symbol", "minute"],
+  description: "One-minute OHLCV per venue and symbol. Incremental: recomputes the last 10 minutes each run (late trades land there).",
+  assertions: { uniqueKey: ["venue", "symbol", "minute"], rowConditions: ["low <= open", "low <= close", "high >= open", "high >= close", "volume > 0"] }
+}
+
+SELECT
+  venue,
+  symbol,
+  TIMESTAMP_TRUNC(traded_at, MINUTE) AS minute,
+  ARRAY_AGG(price ORDER BY traded_at, trade_id LIMIT 1)[OFFSET(0)] AS open,
+  MAX(price) AS high,
+  MIN(price) AS low,
+  ARRAY_AGG(price ORDER BY traded_at DESC, trade_id DESC LIMIT 1)[OFFSET(0)] AS close,
+  SUM(size) AS volume,
+  SUM(price * size) / SUM(size) AS vwap,
+  COUNT(*) AS trades
+FROM ${ref("stg_trades")}
+${when(incremental(), `WHERE traded_at >= (SELECT TIMESTAMP_SUB(MAX(minute), INTERVAL 10 MINUTE) FROM ${self()})`)}
+GROUP BY venue, symbol, minute

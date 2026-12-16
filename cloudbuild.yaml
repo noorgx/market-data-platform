@@ -1,0 +1,27 @@
+# Builds and pushes the four service images, then rolls the Cloud Run services and the job.
+substitutions:
+  _REGION: us-central1
+  _REPO: market-data
+steps:
+  - id: build
+    name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        for s in feed-ingest validator api fx-loader; do
+          docker build --build-arg BIN=$s -t ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/$s:$SHORT_SHA . || exit 1
+          docker push ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/$s:$SHORT_SHA || exit 1
+        done
+  - id: deploy
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        for s in feed-ingest validator api; do
+          gcloud run deploy $s --image ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/$s:$SHORT_SHA --region ${_REGION} --quiet || exit 1
+        done
+        gcloud run jobs update fx-loader --image ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/fx-loader:$SHORT_SHA --region ${_REGION} --quiet
+options:
+  logging: CLOUD_LOGGING_ONLY

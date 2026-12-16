@@ -1,0 +1,9 @@
+target/
+.env
+node_modules/
+dist/
+.terraform/
+*.tfstate*
+__pycache__/
+.venv/
+artifacts/

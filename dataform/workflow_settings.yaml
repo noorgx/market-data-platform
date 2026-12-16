@@ -1,0 +1,5 @@
+dataformCoreVersion: 3.2.1
+defaultProject: local-project
+defaultLocation: US
+defaultDataset: analytics
+defaultAssertionDataset: assertions

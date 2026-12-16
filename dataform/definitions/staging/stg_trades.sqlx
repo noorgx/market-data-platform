@@ -1,0 +1,16 @@
+config {
+  type: "table",
+  description: "One row per trade: redeliveries and replays removed (first ingest wins).",
+  assertions: {
+    uniqueKey: ["id"],
+    nonNull: ["id", "venue", "symbol", "price", "size", "traded_at"],
+    rowConditions: ["price > 0", "size > 0", "side IN ('buy', 'sell')"]
+  }
+}
+
+SELECT id, venue, symbol, trade_id, price, size, side, traded_at, received_at, ingested_at, flags
+FROM (
+  SELECT *, ROW_NUMBER() OVER (PARTITION BY id ORDER BY ingested_at) AS rn
+  FROM ${ref("trades")}
+)
+WHERE rn = 1

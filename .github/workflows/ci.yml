@@ -1,0 +1,65 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    name: Rust (fmt, clippy, tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: "rustfmt, clippy" }
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+
+  pipeline:
+    name: End to end on the emulators (replay, validate, BigQuery, Dataform, assertions)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - run: docker compose up -d pubsub bigquery
+      - run: docker compose run --rm bootstrap
+      - run: docker compose up -d --build validator
+      - name: Replay 20,000 recorded trades with 10% duplicates
+        run: docker compose run --rm -e REPLAY_FILE=/app/fixtures/coinbase.jsonl -e REPLAY_RATE=2000 -e REPLAY_TOTAL=20000 -e DUP_RATE=0.1 -e REPLAY_EXIT=1 feed-ingest
+      - run: python3 scripts/wait_rows.py 20000
+      - run: npm install -g @dataform/cli@3.2.1 && cd dataform && dataform compile
+      - run: python3 scripts/transform.py
+      - run: python3 scripts/check_pipeline.py 20000
+
+  web:
+    name: Dashboard (types, lint, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: web } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: npm ci && npx tsc -b && npm run lint && npm run build
+
+  terraform:
+    name: Terraform validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: deploy/terraform } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_version: 1.14.0 }
+      - run: terraform fmt -check -recursive && terraform init -backend=false && terraform validate

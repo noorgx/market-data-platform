@@ -1,0 +1,14 @@
+config {
+  type: "table",
+  description: "Same minute, same pair, two venues: the close price gap in basis points."
+}
+
+SELECT
+  c.symbol,
+  c.minute,
+  c.close AS coinbase_close,
+  k.close AS kraken_close,
+  (c.close - k.close) / k.close * 10000 AS spread_bps
+FROM ${ref("candles_1m")} AS c
+JOIN ${ref("candles_1m")} AS k
+  ON c.symbol = k.symbol AND c.minute = k.minute AND c.venue = 'coinbase' AND k.venue = 'kraken'

@@ -1,0 +1,16 @@
+config {
+  type: "table",
+  description: "Minute closes in EUR using the latest ECB reference rate on or before the trade date."
+}
+
+SELECT
+  c.venue,
+  c.symbol,
+  c.minute,
+  c.close AS close_usd,
+  c.close / fx.rate AS close_eur,
+  fx.rate_date AS fx_date
+FROM ${ref("candles_1m")} AS c
+JOIN ${ref("stg_fx_rates")} AS fx
+  ON fx.currency = 'USD'
+ AND fx.rate_date = (SELECT MAX(f2.rate_date) FROM ${ref("stg_fx_rates")} AS f2 WHERE f2.currency = 'USD' AND f2.rate_date <= DATE(c.minute))

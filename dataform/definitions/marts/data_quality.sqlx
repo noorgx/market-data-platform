@@ -1,0 +1,26 @@
+config {
+  type: "table",
+  description: "Per hour and venue: accepted, flagged, rejected, duplicates removed, and ingest delay."
+}
+
+WITH raw AS (
+  SELECT venue, TIMESTAMP_TRUNC(ingested_at, HOUR) AS hour, COUNT(*) AS raw_rows
+  FROM ${ref("trades")} GROUP BY venue, hour
+), clean AS (
+  SELECT
+    venue,
+    TIMESTAMP_TRUNC(ingested_at, HOUR) AS hour,
+    COUNT(*) AS accepted,
+    COUNTIF(ARRAY_LENGTH(flags) > 0) AS flagged,
+    APPROX_QUANTILES(TIMESTAMP_DIFF(ingested_at, traded_at, MILLISECOND), 100)[OFFSET(50)] AS delay_p50_ms,
+    APPROX_QUANTILES(TIMESTAMP_DIFF(ingested_at, traded_at, MILLISECOND), 100)[OFFSET(95)] AS delay_p95_ms
+  FROM ${ref("stg_trades")} GROUP BY venue, hour
+), rejected AS (
+  SELECT venue, TIMESTAMP_TRUNC(received_at, HOUR) AS hour, COUNT(*) AS rejected
+  FROM ${ref("quarantine")} GROUP BY venue, hour
+)
+SELECT c.venue, c.hour, c.accepted, c.flagged, COALESCE(r.rejected, 0) AS rejected,
+       raw.raw_rows - c.accepted AS duplicates_removed, c.delay_p50_ms, c.delay_p95_ms
+FROM clean AS c
+JOIN raw USING (venue, hour)
+LEFT JOIN rejected AS r USING (venue, hour)

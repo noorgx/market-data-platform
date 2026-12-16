@@ -1,0 +1,1 @@
+config { type: "declaration", database: "local-project", schema: "raw", name: "quarantine" }

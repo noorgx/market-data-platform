@@ -1,0 +1,12 @@
+config {
+  type: "table",
+  description: "Euro reference rates, one row per date and currency.",
+  assertions: { uniqueKey: ["rate_date", "currency"], rowConditions: ["rate > 0"] }
+}
+
+SELECT rate_date, currency, rate
+FROM (
+  SELECT *, ROW_NUMBER() OVER (PARTITION BY rate_date, currency ORDER BY rate_date) AS rn
+  FROM ${ref("fx_rates")}
+)
+WHERE rn = 1
