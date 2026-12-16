@@ -15,7 +15,22 @@ Rust (axum 0.8, tokio, tokio-tungstenite, gcloud-pubsub) · Cloud Run · Pub/Sub
 
 ## Results
 
-E2E_RESULTS_PLACEHOLDER
+All measured locally on the emulators (Docker Desktop, one machine).
+
+| What | Number |
+|---|---|
+| End to end, 20,000 recorded trades + 10% duplicate deliveries | 21,892 messages published in **12 s**, 0 publish failures; all 20,000 trades in BigQuery **13 s** after the first publish |
+| Dedupe | the validator dropped all 1,892 repeats before insert; raw = staging = trades in candles = **20,000 exactly**; 6 of 6 assertions pass |
+| Validator batches | 314 batches (pull, validate, insertAll, ack), **30 ms** mean |
+| 100,000 trades at a 10,000/s target | about 1,970 messages/s published (108,254 in 55 s; the Pub/Sub emulator with 3 ordering keys is the limit); 100,000 of 100,000 in BigQuery after 111 s |
+| Live feeds | about 21 trades/s across both venues (BTC, ETH, SOL); a transform cycle (6 models + 6 assertions) takes about 2 s |
+| Tests | 8 Rust tests: parser on every recorded message (1,173 trades), validation rules, ECB parser; plus the replay with count checks |
+
+**Found while testing:**
+- Every service crashed on its first TLS connection: two rustls crypto backends came in through dependencies, and rustls refuses to choose. Each service now installs one explicitly.
+- The incremental candles model never inserted anything when it started from an empty table (`MAX(minute)` is NULL). Real Dataform behaves the same; the model now falls back to the epoch.
+- The data quality table counted new trades as duplicates, because it compared raw rows with a staging table built moments earlier. Duplicates are now counted from one read of the raw table.
+- This machine's clock runs about 3 s behind exchange time (negative ingest delays). Cloud Run hosts are NTP-synced, and the 5 s future-skew rule tolerates the gap.
 
 ## How it works
 
@@ -42,7 +57,14 @@ E2E_RESULTS_PLACEHOLDER
 
 ## Screenshots
 
-SCREENSHOTS_PLACEHOLDER
+Live feeds, local emulators, about 13 minutes after start (the transform runs every 60 s):
+
+| | |
+|---|---|
+| ![Dashboard](docs/screenshots/01-dashboard.png) BTC-USD: closes by venue, cross-venue gap in basis points, data quality per hour | ![Hover](docs/screenshots/02-eth-hover.png) ETH-USD with the crosshair tooltip |
+| ![SOL](docs/screenshots/03-sol.png) SOL-USD | |
+
+The negative delays in the quality table are this machine's clock running about 3 s behind the exchanges (see Results).
 
 ## Architecture
 
@@ -111,4 +133,6 @@ CI (`.github/workflows/ci.yml`):
 
 ## Limits
 
-LIMITS_PLACEHOLDER
+- The BigQuery emulator's SQL engine runs out of memory building staging over 100,000 rows (a window function). Load tests above 20,000 trades check ingest only; real BigQuery has no such limit.
+- Validation state (last price per market) lives in the validator's memory; a restart re-learns it from the next trade per market.
+- Looker Studio is not in code; the included dashboard covers the same views.

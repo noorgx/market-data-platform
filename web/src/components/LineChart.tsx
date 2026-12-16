@@ -6,14 +6,30 @@ export interface Series {
   points: { t: number; v: number }[];
 }
 
-const W = 720;
-const H = 240;
-const M = { top: 12, right: 92, bottom: 26, left: 64 };
+const W = 1100;
+const H = 300;
+const M = { top: 12, right: 92, bottom: 28, left: 72 };
 
+// Round tick steps (1, 2, 2.5, 5 x 10^n) so the axis reads $44,950, not $44,916.
 function ticks(min: number, max: number, n = 4): number[] {
   if (max === min) return [min];
-  const step = (max - min) / n;
-  return Array.from({ length: n + 1 }, (_, i) => min + i * step);
+  const raw = (max - min) / n;
+  const pow = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * pow).find((s) => s >= raw) ?? raw;
+  const out = [];
+  for (let v = Math.ceil(min / step) * step; v <= max + 1e-9; v += step) out.push(v);
+  return out;
+}
+
+// End labels at least 14 px apart: push colliding labels up and down from their line ends.
+function spread(ys: number[], gap = 14): number[] {
+  const order = ys.map((y, i) => ({ y, i })).sort((a, b) => a.y - b.y);
+  for (let k = 1; k < order.length; k++) {
+    if (order[k].y - order[k - 1].y < gap) order[k].y = order[k - 1].y + gap;
+  }
+  const out = new Array(ys.length);
+  order.forEach(({ y, i }) => (out[i] = y));
+  return out;
 }
 
 /** One y-axis, 2px lines, recessive grid, direct labels at line ends, crosshair tooltip. */
@@ -61,25 +77,30 @@ export function LineChart({ series, format, zero = false, label }: { series: Ser
         {yTicks.map((v) => (
           <g key={v}>
             <line x1={M.left} x2={W - M.right} y1={y(v)} y2={y(v)} stroke="var(--viz-grid)" strokeWidth={1} />
-            <text x={M.left - 8} y={y(v) + 4} textAnchor="end" fontSize={11} fill="var(--viz-text-2)">{format(v)}</text>
+            <text x={M.left - 8} y={y(v) + 4} textAnchor="end" fontSize={12} fill="var(--viz-text-2)">{format(v)}</text>
           </g>
         ))}
         {zero && <line x1={M.left} x2={W - M.right} y1={y(0)} y2={y(0)} stroke="var(--viz-text-2)" strokeWidth={1} />}
         {[tMin, (tMin + tMax) / 2, tMax].map((t) => (
-          <text key={t} x={x(t)} y={H - 6} textAnchor="middle" fontSize={11} fill="var(--viz-text-2)">{time(t)}</text>
+          <text key={t} x={x(t)} y={H - 6} textAnchor="middle" fontSize={12} fill="var(--viz-text-2)">{time(t)}</text>
         ))}
-        {series.map((s) => {
-          const pts = [...s.points].sort((a, b) => a.t - b.t);
-          const last = pts[pts.length - 1];
-          return (
-            <g key={s.name}>
-              <path d={pts.map((p, i) => `${i ? "L" : "M"}${x(p.t)},${y(p.v)}`).join(" ")} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-              {last && (
-                <text x={x(last.t) + 6} y={y(last.v) + 4} fontSize={11} fill="var(--viz-text)">{s.name}</text>
-              )}
-            </g>
-          );
-        })}
+        {(() => {
+          const sorted = series.map((s) => [...s.points].sort((a, b) => a.t - b.t));
+          const labelY = spread(sorted.map((pts) => (pts.length ? y(pts[pts.length - 1].v) : 0)));
+          return series.map((s, k) => {
+            const pts = sorted[k];
+            const last = pts[pts.length - 1];
+            return (
+              <g key={s.name}>
+                <path d={pts.map((p, i) => `${i ? "L" : "M"}${x(p.t)},${y(p.v)}`).join(" ")} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+                {/* One series needs no name label: the chart title says what it is. */}
+                {last && series.length > 1 && (
+                  <text x={x(last.t) + 6} y={labelY[k] + 4} fontSize={12} fill="var(--viz-text)">{s.name}</text>
+                )}
+              </g>
+            );
+          });
+        })()}
         {hover !== null && (
           <g>
             <line x1={x(hover)} x2={x(hover)} y1={M.top} y2={H - M.bottom} stroke="var(--viz-text-2)" strokeWidth={1} strokeDasharray="3 3" />
