@@ -1,15 +1,12 @@
 # Market Data Platform: live crypto trades on GCP, validated in Rust, modeled in BigQuery
 
-Showcase project (not client work). Public trade feeds from Coinbase and Kraken flow through Rust services on Cloud Run and Pub/Sub into BigQuery, with these steps:
+Showcase project (not client work). Public trade feeds from Coinbase and Kraken flow through Rust services on Cloud Run and Pub/Sub into BigQuery.
 
-1. Every trade is validated: impossible values go to quarantine, unusual ones are flagged.
-2. Duplicates are removed at three points.
-3. Dataform builds one-minute candles, a cross-venue spread, EUR prices (ECB reference rates) and an hourly data-quality table, with assertions.
-4. A live dashboard reads the marts.
-
-Everything runs locally on the official Pub/Sub emulator and the BigQuery emulator; Terraform describes the real GCP setup.
-
-Rust (axum 0.8, tokio, tokio-tungstenite, gcloud-pubsub) · Cloud Run · Pub/Sub (ordering keys, dead-letter topic) · BigQuery · Dataform 3.2 · Cloud Scheduler · Cloud Build · Terraform (google 8.x) · React 19 + shadcn/ui
+- **Validation:** impossible values go to quarantine, unusual ones are flagged.
+- **Dedupe:** duplicates are removed at three points.
+- **Dataform:** one-minute candles, a cross-venue spread, EUR prices (ECB reference rates) and an hourly data-quality table, with assertions.
+- **Dashboard:** a live view reads the marts.
+- **Local run:** the official Pub/Sub emulator and the BigQuery emulator; Terraform describes the real GCP setup.
 
 ![Dashboard](docs/screenshots/01-dashboard.png)
 
@@ -26,13 +23,16 @@ All measured locally on the emulators (Docker Desktop, one machine).
 | Live feeds | about 21 trades/s across both venues (BTC, ETH, SOL); a transform cycle (6 models + 6 assertions) takes about 2 s |
 | Tests | 8 Rust tests: parser on every recorded message (1,173 trades), validation rules, ECB parser; plus the replay with count checks |
 
-**Found while testing:**
-- Every service crashed on its first TLS connection: two rustls crypto backends came in through dependencies, and rustls refuses to choose. Each service now installs one explicitly.
-- The incremental candles model never inserted anything when it started from an empty table (`MAX(minute)` is NULL). Real Dataform behaves the same; the model now falls back to the epoch.
-- The data quality table counted new trades as duplicates, because it compared raw rows with a staging table built moments earlier. Duplicates are now counted from one read of the raw table.
-- This machine's clock runs about 3 s behind exchange time (negative ingest delays). Cloud Run hosts are NTP-synced, and the 5 s future-skew rule tolerates the gap.
+## What testing found
+
+1. Every service crashed on its first TLS connection: two rustls crypto backends came in through dependencies, and rustls refuses to choose. Each service now installs one explicitly.
+2. The incremental candles model never inserted anything when it started from an empty table (`MAX(minute)` is NULL). Real Dataform behaves the same; the model now falls back to the epoch.
+3. The data quality table counted new trades as duplicates, because it compared raw rows with a staging table built moments earlier. Duplicates are now counted from one read of the raw table.
+4. This machine's clock runs about 3 s behind exchange time (negative ingest delays). Cloud Run hosts are NTP-synced, and the 5 s future-skew rule tolerates the gap.
 
 ## How it works
+
+Stack: Rust (axum 0.8, tokio, tokio-tungstenite, gcloud-pubsub) · Cloud Run · Pub/Sub (ordering keys, dead-letter topic) · BigQuery · Dataform 3.2 · Cloud Scheduler · Cloud Build · Terraform (google 8.x) · React 19 + shadcn/ui
 
 | Step | What happens |
 |---|---|
@@ -57,37 +57,30 @@ All measured locally on the emulators (Docker Desktop, one machine).
 
 ## Screenshots
 
-Live feeds, local emulators, about 13 minutes after start (the transform runs every 60 s):
+Live feeds, local emulators, about 13 minutes after start (the transform runs every 60 s). The negative delays in the quality table are this machine's clock running about 3 s behind the exchanges (see What testing found).
 
-| | |
-|---|---|
-| ![Dashboard](docs/screenshots/01-dashboard.png) BTC-USD: closes by venue, cross-venue gap in basis points, data quality per hour | ![Hover](docs/screenshots/02-eth-hover.png) ETH-USD with the crosshair tooltip |
-| ![SOL](docs/screenshots/03-sol.png) SOL-USD | |
+<!-- gallery:screenshots:start -->
+3 screenshots from local runs (showcase, not client data).
 
-The negative delays in the quality table are this machine's clock running about 3 s behind the exchanges (see Results).
+<table>
+<tr><td width="50%" valign="top"><a href="docs/screenshots/01-dashboard.png"><img src="docs/screenshots/01-dashboard.png" alt="BTC-USD: closes by venue, cross-venue gap in basis points, data quality per hour"></a><br><sub>BTC-USD: closes by venue, cross-venue gap in basis points, data quality per hour</sub></td><td width="50%" valign="top"><a href="docs/screenshots/02-eth-hover.png"><img src="docs/screenshots/02-eth-hover.png" alt="ETH-USD with the crosshair tooltip"></a><br><sub>ETH-USD with the crosshair tooltip</sub></td></tr>
+<tr><td width="50%" valign="top"><a href="docs/screenshots/03-sol.png"><img src="docs/screenshots/03-sol.png" alt="SOL-USD"></a><br><sub>SOL-USD</sub></td></tr>
+</table>
+<!-- gallery:screenshots:end -->
 
 ## Architecture
 
-![Containers](docs/diagrams/2-containers.png)
+<!-- gallery:architecture:start -->
+Nine draw.io diagrams; source in `docs/diagrams/architecture.drawio`. Click for full size.
 
-All 9 diagrams are pages of [docs/diagrams/architecture.drawio](docs/diagrams/architecture.drawio). They come from `scripts/generate_diagrams.py`.
+<table>
+<tr><td width="33%" valign="top"><a href="docs/diagrams/1-context.png"><img src="docs/diagrams/1-context.png" alt="1. System context"></a><br><sub>1. System context</sub></td><td width="33%" valign="top"><a href="docs/diagrams/2-containers.png"><img src="docs/diagrams/2-containers.png" alt="2. Containers"></a><br><sub>2. Containers</sub></td><td width="33%" valign="top"><a href="docs/diagrams/3-deployment.png"><img src="docs/diagrams/3-deployment.png" alt="3. Deployment (GCP)"></a><br><sub>3. Deployment (GCP)</sub></td></tr>
+<tr><td width="33%" valign="top"><a href="docs/diagrams/4-data-flow.png"><img src="docs/diagrams/4-data-flow.png" alt="4. Data flow"></a><br><sub>4. Data flow</sub></td><td width="33%" valign="top"><a href="docs/diagrams/5-sequence.png"><img src="docs/diagrams/5-sequence.png" alt="5. Sequence: validation with failure paths"></a><br><sub>5. Sequence: validation with failure paths</sub></td><td width="33%" valign="top"><a href="docs/diagrams/6-use-cases.png"><img src="docs/diagrams/6-use-cases.png" alt="6. Use cases"></a><br><sub>6. Use cases</sub></td></tr>
+<tr><td width="33%" valign="top"><a href="docs/diagrams/7-modules.png"><img src="docs/diagrams/7-modules.png" alt="7. Modules"></a><br><sub>7. Modules</sub></td><td width="33%" valign="top"><a href="docs/diagrams/8-data-model.png"><img src="docs/diagrams/8-data-model.png" alt="8. Data model"></a><br><sub>8. Data model</sub></td><td width="33%" valign="top"><a href="docs/diagrams/9-state-machines.png"><img src="docs/diagrams/9-state-machines.png" alt="9. State machines"></a><br><sub>9. State machines</sub></td></tr>
+</table>
+<!-- gallery:architecture:end -->
 
-1. [context](docs/diagrams/1-context.png)
-2. [containers](docs/diagrams/2-containers.png)
-3. [GCP deployment](docs/diagrams/3-deployment-gcp.png)
-4. [data flow](docs/diagrams/4-data-flow.png)
-5. [sequence with failure paths](docs/diagrams/5-sequence.png)
-6. [use cases](docs/diagrams/6-use-cases.png)
-7. [modules](docs/diagrams/7-modules.png)
-8. [data model](docs/diagrams/8-data-model.png)
-9. [state machines](docs/diagrams/9-state-machines.png)
-
-Decisions in [docs/adr](docs/adr):
-
-- emulators locally, Terraform for GCP
-- the validator pulls in batches and stays idempotent
-- BigQuery over REST from Rust
-- the choice of feeds
+Diagram source is generated by `scripts/generate_diagrams.py`.
 
 ## Run it
 
@@ -102,7 +95,7 @@ cargo test --workspace              # parsers on every recorded message, validat
 
 Dashboard: http://localhost:5191. Without live feeds, `python scripts/load_fixtures.py --shift-to-now && python scripts/transform.py` fills the marts from the recordings.
 
-## Deploy
+## Cloud version
 
 `deploy/terraform` (`terraform validate` passes):
 
@@ -125,14 +118,23 @@ CI (`.github/workflows/ci.yml`):
 - dashboard build
 - Terraform validate
 
-## Todo (needs the owner)
+## Decisions
 
-- GitHub Actions billing: CI is committed but has not run.
-- A GCP project with billing, and a yes for the spend, to run `terraform apply`.
-- Looker Studio, if wanted: it cannot be provisioned from code. The included dashboard reads the same marts.
+<!-- gallery:decisions:start -->
+- [0001. GCP-native code, emulators locally, Terraform for the real thing](docs/adr/0001-local-first-gcp.md)
+- [0002. Validator pulls in batches; idempotent from the feed to the marts](docs/adr/0002-validator-pull-batches.md)
+- [0003. BigQuery over REST from Rust](docs/adr/0003-bigquery-rest-not-sdk.md)
+- [0004. Feeds: Coinbase and Kraken trades, ECB reference rates](docs/adr/0004-feeds.md)
+<!-- gallery:decisions:end -->
 
 ## Limits
 
 - The BigQuery emulator's SQL engine runs out of memory building staging over 100,000 rows (a window function). Load tests above 20,000 trades check ingest only; real BigQuery has no such limit.
 - Validation state (last price per market) lives in the validator's memory; a restart re-learns it from the next trade per market.
 - Looker Studio is not in code; the included dashboard covers the same views.
+
+### Todo (needs the owner)
+
+- GitHub Actions billing: CI is committed but has not run.
+- A GCP project with billing, and a yes for the spend, to run `terraform apply`.
+- Looker Studio, if wanted: it cannot be provisioned from code. The included dashboard reads the same marts.
