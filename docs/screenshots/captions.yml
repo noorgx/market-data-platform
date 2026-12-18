@@ -1,3 +1,5 @@
 01-dashboard.png: "BTC-USD: closes by venue, cross-venue gap in basis points, data quality per hour"
 02-eth-hover.png: "ETH-USD with the crosshair tooltip"
 03-sol.png: "SOL-USD"
+04-e2e-replay.png: "Replay of 20,000 trades with 1,892 duplicates: all in BigQuery 12 s after the first publish, 6 of 6 assertions pass"
+05-api.png: "Rust API: latest close per symbol and hourly data quality (feed delay p50 12 ms, p95 19 ms)"

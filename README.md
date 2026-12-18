@@ -60,11 +60,12 @@ Stack: Rust (axum 0.8, tokio, tokio-tungstenite, gcloud-pubsub) · Cloud Run · 
 Live feeds, local emulators, about 13 minutes after start (the transform runs every 60 s). The negative delays in the quality table are this machine's clock running about 3 s behind the exchanges (see What testing found).
 
 <!-- gallery:screenshots:start -->
-3 screenshots from local runs (showcase, not client data).
+5 screenshots from local runs (showcase, not client data).
 
 <table>
 <tr><td width="50%" valign="top"><a href="docs/screenshots/01-dashboard.png"><img src="docs/screenshots/01-dashboard.png" alt="BTC-USD: closes by venue, cross-venue gap in basis points, data quality per hour"></a><br><sub>BTC-USD: closes by venue, cross-venue gap in basis points, data quality per hour</sub></td><td width="50%" valign="top"><a href="docs/screenshots/02-eth-hover.png"><img src="docs/screenshots/02-eth-hover.png" alt="ETH-USD with the crosshair tooltip"></a><br><sub>ETH-USD with the crosshair tooltip</sub></td></tr>
-<tr><td width="50%" valign="top"><a href="docs/screenshots/03-sol.png"><img src="docs/screenshots/03-sol.png" alt="SOL-USD"></a><br><sub>SOL-USD</sub></td></tr>
+<tr><td width="50%" valign="top"><a href="docs/screenshots/03-sol.png"><img src="docs/screenshots/03-sol.png" alt="SOL-USD"></a><br><sub>SOL-USD</sub></td><td width="50%" valign="top"><a href="docs/screenshots/04-e2e-replay.png"><img src="docs/screenshots/04-e2e-replay.png" alt="Replay of 20,000 trades with 1,892 duplicates: all in BigQuery 12 s after the first publish, 6 of 6 assertions pass"></a><br><sub>Replay of 20,000 trades with 1,892 duplicates: all in BigQuery 12 s after the first publish, 6 of 6 assertions pass</sub></td></tr>
+<tr><td width="50%" valign="top"><a href="docs/screenshots/05-api.png"><img src="docs/screenshots/05-api.png" alt="Rust API: latest close per symbol and hourly data quality (feed delay p50 12 ms, p95 19 ms)"></a><br><sub>Rust API: latest close per symbol and hourly data quality (feed delay p50 12 ms, p95 19 ms)</sub></td></tr>
 </table>
 <!-- gallery:screenshots:end -->
 
