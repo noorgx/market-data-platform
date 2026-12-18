@@ -16,9 +16,9 @@ All measured locally on the emulators (Docker Desktop, one machine).
 
 | What | Number |
 |---|---|
-| End to end, 20,000 recorded trades + 10% duplicate deliveries | 21,892 messages published in **12 s**, 0 publish failures; all 20,000 trades in BigQuery **13 s** after the first publish |
+| End to end, 20,000 recorded trades + 10% duplicate deliveries | 21,892 messages published in **12 s**, 0 publish failures; all 20,000 trades in BigQuery **12 to 13 s** after the first publish (2 runs) |
 | Dedupe | the validator dropped all 1,892 repeats before insert; raw = staging = trades in candles = **20,000 exactly**; 6 of 6 assertions pass |
-| Validator batches | 314 batches (pull, validate, insertAll, ack), **30 ms** mean |
+| Validator batches | 314 to 342 batches (pull, validate, insertAll, ack), **28 to 30 ms** mean (2 runs) |
 | 100,000 trades at a 10,000/s target | about 1,970 messages/s published (108,254 in 55 s; the Pub/Sub emulator with 3 ordering keys is the limit); 100,000 of 100,000 in BigQuery after 111 s |
 | Live feeds | about 21 trades/s across both venues (BTC, ETH, SOL); a transform cycle (6 models + 6 assertions) takes about 2 s |
 | Tests | 8 Rust tests: parser on every recorded message (1,173 trades), validation rules, ECB parser; plus the replay with count checks |
